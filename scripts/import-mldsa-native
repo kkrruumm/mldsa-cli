@@ -1,0 +1,22 @@
+#!/bin/sh
+set -eu
+
+[ $# -eq 2 ] || { printf '%s\n' "usage: $0 <tag> <commit>" >&2; exit 2 ; }
+tag=$1 commit=$2
+
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+git -c advice.detachedHead=false clone -q --depth 1 --branch "$tag" \
+    https://github.com/pq-code-package/mldsa-native "${tmp}/src"
+got=$(git -C "${tmp}/src" rev-parse HEAD)
+[ "$got" = "$commit" ] || { printf '%s\n' "$tag is $got, not $commit" >&2; exit 1; }
+
+mkdir "${tmp}/new"
+cp -R "${tmp}/src/mldsa" "${tmp}/src/LICENSE" "${tmp}/new/"
+printf 'mldsa-native %s\ncommit %s\n' "$tag" "$commit" > "${tmp}/new/IMPORT"
+mkdir -p vendor
+rm -rf vendor/mldsa-native
+mv "${tmp}/new" vendor/mldsa-native
+printf '%s\n' "imported mldsa-native $tag ($commit)"
